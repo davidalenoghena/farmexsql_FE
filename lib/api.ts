@@ -218,6 +218,96 @@ export async function exportQueryCsv(sql: string): Promise<Blob> {
   return response.blob();
 }
 
+// Quick Action Endpoints
+export interface QuickActionOption {
+  value: string;
+  label: string;
+}
+
+interface QuickActionInputBase {
+  name: string;
+  label: string;
+  required?: boolean;
+  help?: string;
+  /** Show only when another input's value is one of the listed values. */
+  visible_when?: Record<string, string[]>;
+}
+
+export type QuickActionInput =
+  | (QuickActionInputBase & { type: 'emails' })
+  | (QuickActionInputBase & { type: 'date' })
+  | (QuickActionInputBase & { type: 'checkbox'; default?: boolean })
+  | (QuickActionInputBase & { type: 'select'; options: QuickActionOption[]; default?: string })
+  | (QuickActionInputBase & {
+      type: 'columns';
+      /** When set, options/default are keyed by the value of this input. */
+      options_by?: string;
+      options: string[] | Record<string, string[]>;
+      default?: string[] | Record<string, string[]>;
+    });
+
+export interface QuickActionDefinition {
+  key: string;
+  label: string;
+  description: string;
+  icon?: string;
+  inputs: QuickActionInput[];
+  warnings: string[];
+}
+
+export interface QuickActionsResponse {
+  actions: QuickActionDefinition[];
+  schema_imported: boolean;
+  preview_limit: number;
+  export_limit: number;
+}
+
+export interface QuickActionRunResponse extends QueryResultsResponse {
+  action: string;
+  sql: string;
+}
+
+export async function fetchQuickActions(): Promise<QuickActionsResponse> {
+  const response = await fetch(`${API_URL}/quick-actions`, {
+    headers: getHeaders(),
+  });
+  return handleResponse<QuickActionsResponse>(response);
+}
+
+export async function runQuickAction(
+  action: string,
+  params: Record<string, unknown>,
+): Promise<QuickActionRunResponse> {
+  const response = await fetch(`${API_URL}/quick-actions/run`, {
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json', Accept: 'application/json' }),
+    body: JSON.stringify({ action, params }),
+  });
+  return handleResponse<QuickActionRunResponse>(response);
+}
+
+export async function exportQuickActionCsv(
+  action: string,
+  params: Record<string, unknown>,
+): Promise<Blob> {
+  const response = await fetch(`${API_URL}/quick-actions/export`, {
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json', Accept: 'application/json' }),
+    body: JSON.stringify({ action, params }),
+  });
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    const message =
+      typeof data.message === 'string'
+        ? data.message
+        : `Request failed with status ${response.status}`;
+    throw new Error(message);
+  }
+
+  return response.blob();
+}
+
 // SQL Query Management Endpoints
 export async function fetchSqlQueries(): Promise<SqlQueryResponse[]> {
   const response = await fetch(`${API_URL}/sql-queries`, {

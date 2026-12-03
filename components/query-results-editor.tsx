@@ -23,7 +23,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { exportQueryCsv } from '@/lib/api';
+import { exportQueryCsv, exportQuickActionCsv } from '@/lib/api';
 import {
   type QueryResultsSession,
   updateQueryResultsSession,
@@ -73,6 +73,7 @@ export function QueryResultsEditor({ initialSession }: QueryResultsEditorProps) 
   const gridRef = useRef<AgGridReact>(null);
   const [isDark, setIsDark] = useState(true);
   const [sql] = useState(initialSession.sql);
+  const [quickAction] = useState(initialSession.quickAction);
   const [columns, setColumns] = useState(initialSession.columns);
   const [rows, setRows] = useState(initialSession.rows);
   const [loadedAllRows, setLoadedAllRows] = useState(initialSession.loadedAllRows);
@@ -135,9 +136,10 @@ export function QueryResultsEditor({ initialSession }: QueryResultsEditorProps) 
         row_count: totalRowCount,
         preview_limit: previewLimit,
         loadedAllRows: allRowsLoaded,
+        quickAction,
       });
     },
-    [previewLimit, sql, totalRowCount],
+    [previewLimit, quickAction, sql, totalRowCount],
   );
 
   const getFocusedColumnField = (api: GridApi): string | null => {
@@ -281,7 +283,9 @@ export function QueryResultsEditor({ initialSession }: QueryResultsEditorProps) 
     setLoadAllError(null);
 
     try {
-      const blob = await exportQueryCsv(sql);
+      const blob = quickAction
+        ? await exportQuickActionCsv(quickAction.action, quickAction.params)
+        : await exportQueryCsv(sql);
       const csvText = await blob.text();
       const parsed = Papa.parse<Record<string, string>>(csvText, {
         header: true,

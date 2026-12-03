@@ -5,6 +5,7 @@ import { Navbar } from '@/components/navbar';
 import { Sidebar } from '@/components/sidebar';
 import { InputArea } from '@/components/input-area';
 import { OutputArea } from '@/components/output-area';
+import { QuickActionsPanel } from '@/components/quick-actions-panel';
 import { AuthView } from '@/components/auth-view';
 import { DatabaseSettingsModal } from '@/components/database-settings-modal';
 import { generateSql, fetchCurrentUser, logout, UserResponse, fetchDatabaseSettings, UserDatabaseSettings } from '@/lib/api';
@@ -14,7 +15,10 @@ import {
   loadWorkspaceSession,
   saveWorkspaceSession,
 } from '@/lib/workspace-storage';
-import { Database, Loader2 } from 'lucide-react';
+import { Database, Loader2, MessageSquare, Zap } from 'lucide-react';
+
+type WorkspaceMode = 'quick' | 'natural';
+const MODE_STORAGE_KEY = 'workspace-mode';
 
 export default function Page() {
   const [isDark, setIsDark] = useState(true);
@@ -34,6 +38,20 @@ export default function Page() {
   const [workspaceRestored, setWorkspaceRestored] = useState(false);
   const [selectedTables, setSelectedTables] = useState<string[]>([]);
   const [availableTables, setAvailableTables] = useState<string[]>([]);
+  const [mode, setMode] = useState<WorkspaceMode>('quick');
+
+  // Restore the last-used tab for this browser session.
+  useEffect(() => {
+    const saved = sessionStorage.getItem(MODE_STORAGE_KEY);
+    if (saved === 'quick' || saved === 'natural') {
+      setMode(saved);
+    }
+  }, []);
+
+  const changeMode = (next: WorkspaceMode) => {
+    setMode(next);
+    sessionStorage.setItem(MODE_STORAGE_KEY, next);
+  };
 
   // Check auth status on load
   useEffect(() => {
@@ -171,6 +189,14 @@ export default function Page() {
     }
   };
 
+  // Hand a quick action's SQL to Natural Language mode so it can be refined with AI.
+  const handleRefineQuickActionSql = (sql: string, label: string) => {
+    setError(null);
+    setCurrentPrompt(`Quick action: ${label}`);
+    setGeneratedSQL(sql);
+    changeMode('natural');
+  };
+
   // 1. Loading Authentication Screen
   if (checkingAuth) {
     return (
@@ -214,25 +240,65 @@ export default function Page() {
             onAvailableTablesChange={handleAvailableTablesChange}
           />
           <main className="flex flex-1 flex-col overflow-hidden">
-            <InputArea
-              onGenerateSQL={handleGenerateSQL}
-              isLoading={isLoading}
-              restoredPrompt={workspaceRestored ? currentPrompt : undefined}
-              selectedTableCount={selectedTables.length}
-              availableTableCount={availableTables.length}
-            />
-            <OutputArea
-              generatedSQL={generatedSQL}
-              isLoading={isLoading}
-              queryHistory={queryHistory}
-              error={error}
-              currentPrompt={currentPrompt}
-              onSqlQuerySaved={() => setSqlQueriesVersion((v) => v + 1)}
-              databaseSettings={databaseSettings}
-              onOpenDatabaseSettings={() => setIsSettingsModalOpen(true)}
-              onSqlRefined={(newSql) => setGeneratedSQL(newSql)}
-              selectedTables={selectedTables}
-            />
+            <div
+              role="tablist"
+              aria-label="Query mode"
+              className="flex items-center gap-1 border-b border-slate-200 bg-white px-6 dark:border-slate-800 dark:bg-slate-900"
+            >
+              {([
+                { id: 'quick', label: 'Quick Actions', Icon: Zap },
+                { id: 'natural', label: 'Natural Language', Icon: MessageSquare },
+              ] as const).map(({ id, label, Icon }) => {
+                const active = mode === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => changeMode(id)}
+                    className={`-mb-px flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-medium transition-colors ${
+                      active
+                        ? 'border-primary-600 text-primary-700 dark:border-primary-400 dark:text-primary-300'
+                        : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+            {/* Both modes stay mounted so switching tabs keeps their state. */}
+            <div className={mode === 'quick' ? 'flex flex-1 flex-col overflow-hidden' : 'hidden'}>
+              <QuickActionsPanel
+                schemaVersion={schemaVersion}
+                databaseSettings={databaseSettings}
+                onOpenDatabaseSettings={() => setIsSettingsModalOpen(true)}
+                onRefineSql={handleRefineQuickActionSql}
+              />
+            </div>
+            <div className={mode === 'natural' ? 'flex flex-1 flex-col overflow-hidden' : 'hidden'}>
+              <InputArea
+                onGenerateSQL={handleGenerateSQL}
+                isLoading={isLoading}
+                restoredPrompt={workspaceRestored ? currentPrompt : undefined}
+                selectedTableCount={selectedTables.length}
+                availableTableCount={availableTables.length}
+              />
+              <OutputArea
+                generatedSQL={generatedSQL}
+                isLoading={isLoading}
+                queryHistory={queryHistory}
+                error={error}
+                currentPrompt={currentPrompt}
+                onSqlQuerySaved={() => setSqlQueriesVersion((v) => v + 1)}
+                databaseSettings={databaseSettings}
+                onOpenDatabaseSettings={() => setIsSettingsModalOpen(true)}
+                onSqlRefined={(newSql) => setGeneratedSQL(newSql)}
+                selectedTables={selectedTables}
+              />
+            </div>
           </main>
         </div>
         <DatabaseSettingsModal 

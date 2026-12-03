@@ -7,6 +7,8 @@ export interface QueryResultsSession {
   row_count: number;
   preview_limit: number;
   loadedAllRows: boolean;
+  /** Set when the results came from a quick action rather than raw SQL. */
+  quickAction?: { action: string; params: Record<string, unknown> };
 }
 
 export function saveQueryResultsSession(
