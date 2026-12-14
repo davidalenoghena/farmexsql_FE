@@ -238,6 +238,7 @@ export type QuickActionInput =
   | (QuickActionInputBase & { type: 'date' })
   | (QuickActionInputBase & { type: 'checkbox'; default?: boolean })
   | (QuickActionInputBase & { type: 'select'; options: QuickActionOption[]; default?: string })
+  | (QuickActionInputBase & { type: 'multiselect'; options: QuickActionOption[]; default?: string[] })
   | (QuickActionInputBase & {
       type: 'columns';
       /** When set, options/default are keyed by the value of this input. */

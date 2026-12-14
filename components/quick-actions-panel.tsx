@@ -123,6 +123,9 @@ function initialValues(action: QuickActionDefinition): FormValues {
       case 'checkbox':
         values[input.name] = input.default ?? false;
         break;
+      case 'multiselect':
+        values[input.name] = input.default ?? [];
+        break;
       case 'columns':
         values[input.name] = columnDefaults(input, values);
         break;
@@ -170,6 +173,15 @@ function buildParams(
       case 'select':
         params[input.name] = value;
         break;
+      case 'multiselect': {
+        const picked = new Set((value as string[] | undefined) ?? []);
+        const ordered = input.options.map((o) => o.value).filter((v) => picked.has(v));
+        if (input.required && ordered.length === 0) {
+          return { params, error: `${input.label}: select at least one option.` };
+        }
+        if (ordered.length > 0) params[input.name] = ordered;
+        break;
+      }
       case 'columns': {
         const selected = new Set((value as string[] | undefined) ?? []);
         const ordered = columnOptions(input, values).filter((c) => selected.has(c));
@@ -482,6 +494,51 @@ export function QuickActionsPanel({
             {input.label}
           </label>
         );
+
+      case 'multiselect': {
+        const picked = new Set((value as string[] | undefined) ?? []);
+        const all = input.options.map((o) => o.value);
+        const toggle = (option: string) => {
+          const next = new Set(picked);
+          if (next.has(option)) next.delete(option);
+          else next.add(option);
+          setValue(input.name, all.filter((v) => next.has(v)));
+        };
+        return (
+          <div key={input.name} className="md:col-span-2">
+            <div className="mb-1.5 flex items-center justify-between">
+              {label}
+              <div className="flex gap-3 text-xs">
+                <button type="button" onClick={() => setValue(input.name, [...all])} className="text-primary-600 hover:underline dark:text-primary-400">All</button>
+                <button type="button" onClick={() => setValue(input.name, [])} className="text-primary-600 hover:underline dark:text-primary-400">Clear</button>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {input.options.map((option) => {
+                const on = picked.has(option.value);
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => toggle(option.value)}
+                    aria-pressed={on}
+                    className={`rounded-full border px-3 py-1 text-xs transition-colors ${
+                      on
+                        ? 'border-primary-500 bg-primary-600 text-white'
+                        : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              {picked.size === 0 ? input.help : `${picked.size} of ${all.length} selected`}
+            </p>
+          </div>
+        );
+      }
 
       case 'columns': {
         const options = columnOptions(input, values);
